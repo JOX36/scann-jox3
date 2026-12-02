@@ -196,6 +196,28 @@ class BodegaViewModel(contexto: Context) : ViewModel() {
         }
     }
 
+    /** Mide las listas elegidas en la pantalla de Resultados (ya guardadas en la Bodega); omite las ya verificadas. */
+    fun analizarDesdeResultados(listas: List<com.jox3.scanner.scan.engine.ListaValidada>) {
+        _seccion.value = 1
+        viewModelScope.launch {
+            val guardadas = withContext(Dispatchers.IO) { RepositorioBodega.cargar(carpeta) }
+            _entradas.value = guardadas
+            val pedidas = listas.map { RepositorioBodega.clave(it.credenciales) }.toSet()
+            val yaMedidas = _informes.value.map { it.clave }.toSet()
+            analizarCalidad(guardadas.filter { val k = RepositorioBodega.clave(it.lista.credenciales); k in pedidas && k !in yaMedidas })
+        }
+    }
+
+    fun remedirVarias(informes: List<InformeCalidad>) {
+        val claves = informes.map { it.clave }.toSet()
+        analizarCalidad(_entradas.value.filter { RepositorioBodega.clave(it.lista.credenciales) in claves })
+    }
+
+    fun quitarInformes(claves: Set<String>) {
+        _informes.update { it.filter { x -> x.clave !in claves } }
+        viewModelScope.launch(Dispatchers.IO) { RepositorioCalidad.guardar(carpeta, _informes.value) }
+    }
+
     /** Vuelve a medir una lista ya verificada (los datos cambian con el tiempo). */
     fun remedir(informe: InformeCalidad) {
         val entrada = _entradas.value.firstOrNull { RepositorioBodega.clave(it.lista.credenciales) == informe.clave } ?: return

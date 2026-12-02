@@ -14,7 +14,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,7 +85,12 @@ fun CalidadScreen(
     onAbrir: (EntradaBodega) -> Unit,
     onRemedir: (InformeCalidad) -> Unit,
     onQuitar: (InformeCalidad) -> Unit,
+    onRemedirVarias: (List<InformeCalidad>) -> Unit,
+    onQuitarVarias: (List<InformeCalidad>) -> Unit,
 ) {
+    var seleccionando by remember { mutableStateOf(false) }
+    var marcadas by remember { mutableStateOf(setOf<String>()) }
+    var confirmarQuitar by remember { mutableStateOf(false) }
     var consulta by remember { mutableStateOf("") }
     var filtro by remember { mutableStateOf(FiltroCalidad.TODAS) }
     val porClave = remember(entradas) { entradas.associateBy { RepositorioBodega.clave(it.lista.credenciales) } }
@@ -98,6 +107,8 @@ fun CalidadScreen(
             pasa && (q.isEmpty() || i.host.lowercase().contains(q) || i.usuario.lowercase().contains(q) || i.origen.lowercase().contains(q))
         }
     }
+    val marcadasVigentes = informes.filter { it.clave in marcadas }
+    val todasMarcadas = visibles.isNotEmpty() && visibles.all { it.clave in marcadas }
     val servidores = remember(visibles) {
         visibles.groupBy { it.host }
             .map { (h, l) -> ResumenServidor(h, l.map { it.puntaje }.average().toInt(), l.maxOf { it.puntaje }, l.size) }
@@ -129,7 +140,38 @@ fun CalidadScreen(
                     FilterChip(selected = filtro == f, onClick = { filtro = f }, label = { Text(f.etiqueta) })
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
+            if (seleccionando) {
+                Text("${marcadasVigentes.size} seleccionada(s)", color = AcentoApp, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            val ids = visibles.map { it.clave }.toSet()
+                            marcadas = if (todasMarcadas) marcadas - ids else marcadas + ids
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (todasMarcadas) "Ninguna" else "Todas (${visibles.size})") }
+                    Button(
+                        onClick = { onRemedirVarias(marcadasVigentes); seleccionando = false; marcadas = emptySet() },
+                        enabled = marcadasVigentes.isNotEmpty() && !analizando,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("↻ Medir (${marcadasVigentes.size})") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { confirmarQuitar = true },
+                        enabled = marcadasVigentes.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("🗑 Quitar (${marcadasVigentes.size})") }
+                    TextButton(onClick = { seleccionando = false; marcadas = emptySet() }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                }
+            } else if (informes.isNotEmpty()) {
+                Row {
+                    TextButton(onClick = { seleccionando = true }) { Text("☑ Seleccionar varias") }
+                    TextButton(onClick = { seleccionando = true; marcadas = visibles.map { it.clave }.toSet() }) { Text("☑ Todas") }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             if (informes.isEmpty()) {
                 Text(
                     if (analizando) "Midiendo… las listas irán apareciendo aquí." else
@@ -172,11 +214,17 @@ fun CalidadScreen(
             val color = colorNota(inf.puntaje)
             Surface(
                 color = SuperficieApp, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, color.copy(alpha = 0.6f)),
-                onClick = { entrada?.let(onAbrir) },
+                onClick = {
+                    if (seleccionando) marcadas = if (inf.clave in marcadas) marcadas - inf.clave else marcadas + inf.clave
+                    else entrada?.let(onAbrir)
+                },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (seleccionando) Checkbox(checked = inf.clave in marcadas, onCheckedChange = {
+                            marcadas = if (inf.clave in marcadas) marcadas - inf.clave else marcadas + inf.clave
+                        })
                         Column(Modifier.weight(1f)) {
                             Text("#${idx + 1} · ${inf.host}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextoPrimario)
                             Text("${inf.usuario} · ${inf.origen}", color = TextoSecundario, fontSize = 11.sp)
@@ -204,7 +252,7 @@ fun CalidadScreen(
                     inf.avisos.forEach {
                         Text("⚠ $it", color = AmarilloApp, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                     }
-                    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    if (!seleccionando) Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = { onRemedir(inf) }, enabled = !analizando && entrada != null) { Text("↻ Volver a medir") }
                         TextButton(onClick = { onQuitar(inf) }) { Text("🗑 Quitar", color = ErrorApp) }
                     }
@@ -212,6 +260,21 @@ fun CalidadScreen(
             }
         }
         item { Spacer(Modifier.height(90.dp)) }
+    }
+
+    if (confirmarQuitar) {
+        AlertDialog(
+            onDismissRequest = { confirmarQuitar = false },
+            title = { Text("¿Quitar ${marcadasVigentes.size} lista(s) de Verificadas?") },
+            text = { Text("Siguen en la Bodega; solo se borra su medición.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onQuitarVarias(marcadasVigentes)
+                    confirmarQuitar = false; seleccionando = false; marcadas = emptySet()
+                }) { Text("Quitar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmarQuitar = false }) { Text("Cancelar") } },
+        )
     }
 }
 

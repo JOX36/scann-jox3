@@ -86,6 +86,8 @@ fun BodegaScreen(
     onCancelarAnalisis: () -> Unit,
     onRemedir: (InformeCalidad) -> Unit,
     onQuitarInforme: (InformeCalidad) -> Unit,
+    onRemedirVarias: (List<InformeCalidad>) -> Unit,
+    onQuitarVarias: (List<InformeCalidad>) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -112,6 +114,7 @@ fun BodegaScreen(
                 CalidadScreen(
                     informes = informes, entradas = entradas, aviso = aviso, analizando = analisis.enCurso,
                     onAbrir = onAbrir, onRemedir = onRemedir, onQuitar = onQuitarInforme,
+                    onRemedirVarias = onRemedirVarias, onQuitarVarias = onQuitarVarias,
                 )
             } else {
                 BodegaLista(
@@ -196,13 +199,14 @@ private fun BodegaLista(
                 Text("${marcadasVigentes.size} seleccionada(s)", color = AcentoApp, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val todasMarcadas = visibles.isNotEmpty() && visibles.all { claveDe(it) in marcadas }
                     OutlinedButton(
                         onClick = {
                             val todasVisibles = visibles.map { claveDe(it) }.toSet()
-                            marcadas = if (todasVisibles.all { it in marcadas }) marcadas - todasVisibles else marcadas + todasVisibles
+                            marcadas = if (todasMarcadas) marcadas - todasVisibles else marcadas + todasVisibles
                         },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Todas las visibles") }
+                    ) { Text(if (todasMarcadas) "Ninguna" else "Todas (${visibles.size})") }
                     Button(
                         onClick = { confirmarVarias = true },
                         enabled = marcadasVigentes.isNotEmpty(),
@@ -239,7 +243,13 @@ private fun BodegaLista(
                         modifier = Modifier.weight(1f),
                     ) { Text("Limpiar caídas") }
                 }
-                TextButton(onClick = { seleccionando = true }, enabled = entradas.isNotEmpty()) { Text("☑ Seleccionar varias (analizar / eliminar)") }
+                Row {
+                    TextButton(onClick = { seleccionando = true }, enabled = entradas.isNotEmpty()) { Text("☑ Seleccionar varias") }
+                    TextButton(
+                        onClick = { seleccionando = true; marcadas = visibles.map { claveDe(it) }.toSet() },
+                        enabled = visibles.isNotEmpty(),
+                    ) { Text("☑ Todas (${visibles.size})") }
+                }
             }
             Spacer(Modifier.height(12.dp))
         }

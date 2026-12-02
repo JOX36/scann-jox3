@@ -237,6 +237,13 @@ private fun PantallaPrincipal(authClient: TdLibAuthClient) {
 
     var pestanaActual by remember { mutableIntStateOf(Pestana.BUSCAR.ordinal) }
 
+    // "Analizar calidad" desde Resultados: mide las elegidas y deja al usuario viendo "Verificadas" en la Bodega.
+    val analizarSeleccion: (List<ListaValidada>) -> Unit = { elegidas ->
+        bodegaViewModel.cerrarDetalle()
+        bodegaViewModel.analizarDesdeResultados(elegidas)
+        pestanaActual = Pestana.BODEGA.ordinal
+    }
+
     // Botón atrás del sistema: primero cierra el detalle, luego retrocede un
     // paso del flujo de búsqueda; en otras pestañas vuelve a "Buscar".
     val detalleAbierto by scanViewModel.listaDetalle.collectAsState()
@@ -313,8 +320,8 @@ private fun PantallaPrincipal(authClient: TdLibAuthClient) {
     ) { paddingInterno ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingInterno)) {
             when (Pestana.entries[pestanaActual]) {
-                Pestana.BUSCAR -> PantallaEscaneo(estadoEscaneo, scanViewModel)
-                Pestana.RESULTADOS -> PantallaResultadosTab(estadoEscaneo, scanViewModel)
+                Pestana.BUSCAR -> PantallaEscaneo(estadoEscaneo, scanViewModel, analizarSeleccion)
+                Pestana.RESULTADOS -> PantallaResultadosTab(estadoEscaneo, scanViewModel, analizarSeleccion)
                 Pestana.BODEGA -> {
                     val entradas by bodegaViewModel.entradas.collectAsState()
                     val revalidacion by bodegaViewModel.revalidacion.collectAsState()
@@ -334,6 +341,8 @@ private fun PantallaPrincipal(authClient: TdLibAuthClient) {
                             onSeccion = bodegaViewModel::elegirSeccion,
                             onRemedir = bodegaViewModel::remedir,
                             onQuitarInforme = { bodegaViewModel.quitarInforme(it.clave) },
+                            onRemedirVarias = bodegaViewModel::remedirVarias,
+                            onQuitarVarias = { bodegaViewModel.quitarInformes(it.map { x -> x.clave }.toSet()) },
                             onAnalizar = bodegaViewModel::analizarCalidad,
                             onCancelarAnalisis = bodegaViewModel::cancelarAnalisis,
                             onAbrir = bodegaViewModel::abrirDetalle,
@@ -401,7 +410,7 @@ private fun PantallaPrincipal(authClient: TdLibAuthClient) {
 
 /** Pestaña "Resultados": muestra el último resultado disponible, si ya hubo un escaneo. */
 @Composable
-private fun PantallaResultadosTab(estado: EstadoFlujoEscaneo, viewModel: ScanFlowViewModel) {
+private fun PantallaResultadosTab(estado: EstadoFlujoEscaneo, viewModel: ScanFlowViewModel, onAnalizarSeleccion: (List<ListaValidada>) -> Unit) {
     val contexto = LocalContext.current
     val listaDetalle by viewModel.listaDetalle.collectAsState()
     val ultimo by viewModel.ultimoResultado.collectAsState()
@@ -434,6 +443,7 @@ private fun PantallaResultadosTab(estado: EstadoFlujoEscaneo, viewModel: ScanFlo
                     todas = estado.todas,
                     hostBuscado = estado.hostBuscado,
                     cantidadPedida = estado.cantidadPedida,
+                    onAnalizarSeleccion = onAnalizarSeleccion,
                 )
             }
         }
@@ -468,7 +478,7 @@ private fun PantallaResultadosTab(estado: EstadoFlujoEscaneo, viewModel: ScanFlo
 }
 
 @Composable
-private fun PantallaEscaneo(estado: EstadoFlujoEscaneo, viewModel: ScanFlowViewModel) {
+private fun PantallaEscaneo(estado: EstadoFlujoEscaneo, viewModel: ScanFlowViewModel, onAnalizarSeleccion: (List<ListaValidada>) -> Unit) {
     val contexto = LocalContext.current
 
     // Modo "Escanear un archivo .txt del dispositivo": abre el selector de
@@ -601,6 +611,7 @@ private fun PantallaEscaneo(estado: EstadoFlujoEscaneo, viewModel: ScanFlowViewM
                     todas = s.todas,
                     hostBuscado = s.hostBuscado,
                     cantidadPedida = s.cantidadPedida,
+                    onAnalizarSeleccion = onAnalizarSeleccion,
                 )
             }
         }
@@ -628,6 +639,7 @@ private fun ResultsScreenConectada(
     todas: List<ListaValidada> = emptyList(),
     hostBuscado: String? = null,
     cantidadPedida: Int? = null,
+    onAnalizarSeleccion: ((List<ListaValidada>) -> Unit)? = null,
 ) {
     val contexto = LocalContext.current
     val credencialesBot = remember { CredencialesBotTelegram(contexto) }
@@ -645,6 +657,7 @@ private fun ResultsScreenConectada(
         onEscanearDeNuevo = onEscanearDeNuevo,
         onCompartirRegistro = onCompartirRegistro,
         onListaElegida = onListaElegida,
+        onAnalizarSeleccion = onAnalizarSeleccion,
         onGuardarTxt = {
             val archivo = ResultadosExportador.guardarArchivo(contexto, listas, nombreArchivo)
             ResultadosExportador.compartirArchivo(contexto, archivo)

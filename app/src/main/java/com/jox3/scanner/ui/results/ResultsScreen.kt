@@ -2,6 +2,7 @@ package com.jox3.scanner.ui.results
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,6 +74,7 @@ fun ResultsScreen(
     onEnviarTelegram: (() -> Unit)? = null,
     onCompartirRegistro: (() -> Unit)? = null,
     onListaElegida: (ListaValidada) -> Unit = {},
+    onAnalizarSeleccion: ((List<ListaValidada>) -> Unit)? = null,
 ) {
     // Sin "todas" (resultado recuperado tras un cierre) se trabaja solo con las guardadas.
     val universo = if (todas.isNotEmpty()) todas else listas
@@ -80,6 +82,10 @@ fun ResultsScreen(
     val caidas = universo.filter { !it.activa }
     val latam = activas.filter { it.esLatino }
     val porVencer = activas.filter { it.diasRestantes != null && it.diasRestantes < UMBRAL_POR_VENCER }
+
+    var seleccionando by remember { mutableStateOf(false) }
+    var marcadas by remember { mutableStateOf(setOf<String>()) }
+    fun claveDe(l: ListaValidada) = com.jox3.scanner.scan.bodega.RepositorioBodega.clave(l.credenciales)
 
     var filtro by remember { mutableStateOf(if (latam.isNotEmpty()) FiltroResultados.LATAM else FiltroResultados.ON) }
     val listaMostrada = when (filtro) {
@@ -131,6 +137,34 @@ fun ResultsScreen(
                 color = TextoPrimario,
             )
             Spacer(Modifier.height(4.dp))
+            val seleccionables = listaMostrada.filter { it.activa }
+            val todasMarcadas = seleccionables.isNotEmpty() && seleccionables.all { claveDe(it) in marcadas }
+            val elegidas = universo.filter { it.activa && claveDe(it) in marcadas }
+            if (onAnalizarSeleccion != null && seleccionables.isNotEmpty()) {
+                if (seleccionando) {
+                    Text("${elegidas.size} seleccionada(s)", color = AcentoApp, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val ids = seleccionables.map { claveDe(it) }.toSet()
+                                marcadas = if (todasMarcadas) marcadas - ids else marcadas + ids
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(if (todasMarcadas) "Ninguna" else "Todas (${seleccionables.size})") }
+                        Button(
+                            onClick = { onAnalizarSeleccion(elegidas); seleccionando = false; marcadas = emptySet() },
+                            enabled = elegidas.isNotEmpty(),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("📊 Analizar (${elegidas.size})") }
+                    }
+                    androidx.compose.material3.TextButton(onClick = { seleccionando = false; marcadas = emptySet() }) { Text("Cancelar selección") }
+                } else {
+                    Row {
+                        androidx.compose.material3.TextButton(onClick = { seleccionando = true }) { Text("☑ Seleccionar para analizar") }
+                        androidx.compose.material3.TextButton(onClick = { seleccionando = true; marcadas = seleccionables.map { claveDe(it) }.toSet() }) { Text("☑ Todas (${seleccionables.size})") }
+                    }
+                }
+            }
         }
 
         if (listaMostrada.isEmpty()) {
@@ -149,7 +183,20 @@ fun ResultsScreen(
             }
         } else {
             items(listaMostrada) { lista ->
-                FilaResultado(lista, onClick = if (lista.activa) ({ onListaElegida(lista) }) else null)
+                val clave = claveDe(lista)
+                if (seleccionando && lista.activa) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            FilaResultado(lista, onClick = { marcadas = if (clave in marcadas) marcadas - clave else marcadas + clave })
+                        }
+                        androidx.compose.material3.Checkbox(
+                            checked = clave in marcadas,
+                            onCheckedChange = { marcadas = if (clave in marcadas) marcadas - clave else marcadas + clave },
+                        )
+                    }
+                } else {
+                    FilaResultado(lista, onClick = if (lista.activa) ({ onListaElegida(lista) }) else null)
+                }
             }
         }
 

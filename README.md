@@ -766,6 +766,10 @@ Se reconoce el formato de **enlace por ruta** de los paneles Xtream: `http://hos
 
 **Sección "📊 Verificadas" en la Bodega.** Los informes de calidad ya no se pierden: se guardan en el teléfono (`calidad.json`) y las listas medidas quedan en una sección propia, con búsqueda, filtros (Todas / LATAM / Otras / Buenas o mejores), ranking de servidores y de listas, cuándo se midió cada una y un aviso si la Bodega la marca caída o vencida. Para no repetir pruebas, "Analizar calidad" omite las ya verificadas; cada tarjeta tiene "↻ Volver a medir" y "🗑 Quitar", y tocarla abre la información completa. Si una lista sale de la Bodega, su informe se elimina. Las listas que no responden no se guardan. El progreso de la medición se ve en ambas secciones y se puede detener sin perder lo medido.
 
+## Etapa 46
+
+**Marcar todas las listas donde haya muchas.** Bodega → Todas: botón "☑ Todas (n)" que entra en selección con todas las visibles ya marcadas (respeta búsqueda y filtros), y en el modo selección el botón alterna "Todas (n)" / "Ninguna". Bodega → Verificadas: ahora tiene selección múltiple con "Medir (n)" (volver a medir) y "Quitar (n)" con confirmación. Resultados: "☑ Seleccionar para analizar" / "☑ Todas" y "📊 Analizar (n)", que mide las elegidas (omitiendo las ya verificadas) y abre la Bodega en "Verificadas".
+
 ## Nota sobre el CI
 
 El workflow de GitHub Actions (`.github/workflows/build.yml`) compila el
