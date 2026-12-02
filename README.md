@@ -770,6 +770,10 @@ Se reconoce el formato de **enlace por ruta** de los paneles Xtream: `http://hos
 
 **Marcar todas las listas donde haya muchas.** Bodega → Todas: botón "☑ Todas (n)" que entra en selección con todas las visibles ya marcadas (respeta búsqueda y filtros), y en el modo selección el botón alterna "Todas (n)" / "Ninguna". Bodega → Verificadas: ahora tiene selección múltiple con "Medir (n)" (volver a medir) y "Quitar (n)" con confirmación. Resultados: "☑ Seleccionar para analizar" / "☑ Todas" y "📊 Analizar (n)", que mide las elegidas (omitiendo las ya verificadas) y abre la Bodega en "Verificadas".
 
+## Etapa 47
+
+**Una lista por servidor al verificar.** Al analizar calidad (desde la Bodega o desde Resultados) la app filtra la selección: de varias listas del mismo servidor deja solo la de **mayor duración restante**, y las que tienen el mismo usuario y la misma contraseña (aunque sea otro host, IP o espejo) se toman como la misma lista y también queda una. Tampoco se miden las que repiten credenciales o servidor de una ya verificada. El botón muestra cuántas se medirán de verdad y por qué se omiten las demás; "↻ Volver a medir" sigue midiendo exactamente la lista elegida.
+
 ## Nota sobre el CI
 
 El workflow de GitHub Actions (`.github/workflows/build.yml`) compila el

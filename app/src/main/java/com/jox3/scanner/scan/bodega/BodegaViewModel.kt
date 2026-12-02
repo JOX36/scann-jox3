@@ -189,11 +189,32 @@ class BodegaViewModel(contexto: Context) : ViewModel() {
                 }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { RepositorioCalidad.guardar(carpeta, _informes.value) }
-                _aviso.value = "Medidas: $medidas" + if (sinRespuesta > 0) " · sin respuesta: $sinRespuesta (no se guardan)" else ""
+                _aviso.value = "Medidas: $medidas" + (if (sinRespuesta > 0) " · sin respuesta: $sinRespuesta (no se guardan)" else "") +
+                    (notaOmitidas?.let { " · Omitidas: $it" } ?: "")
+                notaOmitidas = null
                 _analisis.value = EstadoAnalisis()
                 _seccion.value = 1
             }
         }
+    }
+
+    private var notaOmitidas: String? = null
+
+    /**
+     * Punto de entrada para "Analizar calidad": aplica [filtrarParaAnalizar] (una lista por servidor, la de
+     * mayor duración; mismas credenciales = misma lista; sin repetir las ya verificadas) y mide el resto.
+     */
+    fun analizarSeleccion(seleccion: List<EntradaBodega>) {
+        if (_analisis.value.enCurso) return
+        val plan = filtrarParaAnalizar(seleccion, _entradas.value, _informes.value)
+        notaOmitidas = plan.resumen()
+        if (plan.aMedir.isEmpty()) {
+            _aviso.value = "Nada nuevo que medir" + (notaOmitidas?.let { ": $it" } ?: "") + "."
+            notaOmitidas = null
+            _seccion.value = 1
+            return
+        }
+        analizarCalidad(plan.aMedir)
     }
 
     /** Mide las listas elegidas en la pantalla de Resultados (ya guardadas en la Bodega); omite las ya verificadas. */
@@ -203,8 +224,7 @@ class BodegaViewModel(contexto: Context) : ViewModel() {
             val guardadas = withContext(Dispatchers.IO) { RepositorioBodega.cargar(carpeta) }
             _entradas.value = guardadas
             val pedidas = listas.map { RepositorioBodega.clave(it.credenciales) }.toSet()
-            val yaMedidas = _informes.value.map { it.clave }.toSet()
-            analizarCalidad(guardadas.filter { val k = RepositorioBodega.clave(it.lista.credenciales); k in pedidas && k !in yaMedidas })
+            analizarSeleccion(guardadas.filter { RepositorioBodega.clave(it.lista.credenciales) in pedidas })
         }
     }
 

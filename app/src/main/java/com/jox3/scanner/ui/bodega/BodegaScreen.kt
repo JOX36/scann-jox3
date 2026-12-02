@@ -41,6 +41,7 @@ import com.jox3.scanner.scan.bodega.EstadoAnalisis
 import com.jox3.scanner.scan.bodega.EstadoRevalidacion
 import com.jox3.scanner.scan.bodega.InformeCalidad
 import com.jox3.scanner.scan.bodega.RepositorioBodega
+import com.jox3.scanner.scan.bodega.filtrarParaAnalizar
 import com.jox3.scanner.scan.bodega.diasHoy
 import com.jox3.scanner.scan.bodega.hostDe
 import com.jox3.scanner.scan.bodega.ordenarBodega
@@ -118,7 +119,7 @@ fun BodegaScreen(
                 )
             } else {
                 BodegaLista(
-                    entradas, revalidacion, analisis, informes.map { it.clave }.toSet(), onAbrir, onEliminar, onEliminarVarias,
+                    entradas, revalidacion, analisis, informes, onAbrir, onEliminar, onEliminarVarias,
                     onRevalidar, onLimpiar, onAnalizar,
                 )
             }
@@ -131,7 +132,7 @@ private fun BodegaLista(
     entradas: List<EntradaBodega>,
     revalidacion: EstadoRevalidacion,
     analisis: EstadoAnalisis,
-    verificadas: Set<String>,
+    informes: List<InformeCalidad>,
     onAbrir: (EntradaBodega) -> Unit,
     onEliminar: (EntradaBodega) -> Unit,
     onEliminarVarias: (List<EntradaBodega>) -> Unit,
@@ -213,17 +214,16 @@ private fun BodegaLista(
                         modifier = Modifier.weight(1f),
                     ) { Text("Eliminar (${marcadasVigentes.size})") }
                 }
-                val pendientes = marcadasVigentes.filter { RepositorioBodega.clave(it.lista.credenciales) !in verificadas }
-                val omitidas = marcadasVigentes.size - pendientes.size
+                val plan = filtrarParaAnalizar(marcadasVigentes, entradas, informes)
                 Button(
                     onClick = {
-                        onAnalizar(pendientes)
+                        onAnalizar(marcadasVigentes)
                         seleccionando = false; marcadas = emptySet()
                     },
-                    enabled = pendientes.isNotEmpty(),
+                    enabled = marcadasVigentes.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (marcadasVigentes.isNotEmpty() && pendientes.isEmpty()) "Ya están verificadas" else "📊 Analizar calidad (${pendientes.size})") }
-                if (omitidas > 0) Text("$omitidas ya verificada(s) se omiten: están en «Verificadas».", color = TextoSecundario, fontSize = 11.sp)
+                ) { Text(if (marcadasVigentes.isNotEmpty() && plan.aMedir.isEmpty()) "Nada nuevo que medir" else "📊 Analizar calidad (${plan.aMedir.size})") }
+                plan.resumen()?.let { Text("Se omiten: $it.", color = TextoSecundario, fontSize = 11.sp) }
                 TextButton(onClick = { seleccionando = false; marcadas = emptySet() }) { Text("Cancelar selección") }
             } else if (revalidacion.enCurso) {
                 Text("Revalidando… ${revalidacion.hechas}/${revalidacion.total}", color = AcentoApp, fontSize = 12.sp)

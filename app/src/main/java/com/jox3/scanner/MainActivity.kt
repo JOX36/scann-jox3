@@ -343,7 +343,7 @@ private fun PantallaPrincipal(authClient: TdLibAuthClient) {
                             onQuitarInforme = { bodegaViewModel.quitarInforme(it.clave) },
                             onRemedirVarias = bodegaViewModel::remedirVarias,
                             onQuitarVarias = { bodegaViewModel.quitarInformes(it.map { x -> x.clave }.toSet()) },
-                            onAnalizar = bodegaViewModel::analizarCalidad,
+                            onAnalizar = bodegaViewModel::analizarSeleccion,
                             onCancelarAnalisis = bodegaViewModel::cancelarAnalisis,
                             onAbrir = bodegaViewModel::abrirDetalle,
                             onEliminar = bodegaViewModel::eliminar,

@@ -158,3 +158,40 @@ object RepositorioCalidad {
         tmp.renameTo(File(carpeta, ARCHIVO))
     }
 }
+
+/** Qué listas se miden de verdad de una selección (ver [filtrarParaAnalizar]) y por qué se omitieron las demás. */
+data class PlanAnalisis(val aMedir: List<EntradaBodega>, val repetidas: Int, val yaVerificadas: Int) {
+    fun resumen(): String? {
+        val partes = mutableListOf<String>()
+        if (repetidas > 0) partes += "$repetidas repetida(s) omitida(s): mismo servidor o mismas credenciales, se mide la de mayor duración"
+        if (yaVerificadas > 0) partes += "$yaVerificadas ya verificada(s) o de un servidor ya verificado"
+        return partes.joinToString(" · ").ifEmpty { null }
+    }
+}
+
+/**
+ * Con una lista por servidor basta: de la selección se omiten (1) las ya verificadas, las que repiten
+ * credenciales (mismo usuario y clave) de una verificada y las de un servidor que ya tiene una verificada;
+ * (2) las de iguales usuario y clave aunque estén en otro host/IP/espejo (se toman como la misma lista);
+ * y (3) las que comparten servidor. En cada grupo queda la de MAYOR duración restante.
+ */
+fun filtrarParaAnalizar(seleccion: List<EntradaBodega>, todas: List<EntradaBodega>, informes: List<InformeCalidad>): PlanAnalisis {
+    fun credencial(e: EntradaBodega) = e.lista.credenciales.username + "\u0000" + e.lista.credenciales.password
+    fun clave(e: EntradaBodega) = RepositorioBodega.clave(e.lista.credenciales)
+    val orden = compareByDescending<EntradaBodega> { it.lista.diasHoy() ?: Int.MIN_VALUE }
+        .thenByDescending { it.vigente }
+        .thenByDescending { it.vistaUltima }
+
+    val porClave = todas.associateBy { clave(it) }
+    val clavesVerificadas = informes.map { it.clave }.toSet()
+    val credencialesVerificadas = informes.mapNotNull { porClave[it.clave] }.map { credencial(it) }.toSet()
+    val hostsVerificados = informes.map { it.host }.toSet()
+
+    val pendientes = seleccion.filter { e ->
+        clave(e) !in clavesVerificadas && credencial(e) !in credencialesVerificadas && hostDe(e) !in hostsVerificados
+    }
+    val yaVerificadas = seleccion.size - pendientes.size
+    val unicasPorCredencial = pendientes.groupBy { credencial(it) }.values.map { it.sortedWith(orden).first() }
+    val unicasPorServidor = unicasPorCredencial.groupBy { hostDe(it) }.values.map { it.sortedWith(orden).first() }
+    return PlanAnalisis(unicasPorServidor.sortedWith(orden), pendientes.size - unicasPorServidor.size, yaVerificadas)
+}
